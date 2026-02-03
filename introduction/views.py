@@ -21,6 +21,7 @@ from xml.sax.handler import feature_external_ges
 import jwt
 import requests
 import yaml
+import json # new
 from argon2 import PasswordHasher
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
@@ -38,6 +39,9 @@ from .forms import NewUserForm
 from .models import (FAANG, AF_admin, AF_session_id, Blogs, CF_user, authLogin,
                      comments, info, login, otp, sql_lab_table, tickits)
 from .utility import customHash, filter_blog
+
+from django.contrib.auth.hashers import make_password # new
+from defusedxml.pulldom import parseString #new
 
 #*****************************************Lab Requirements****************************************************#
 
@@ -211,7 +215,9 @@ def insec_des_lab(request):
             response.set_cookie(key='token',value=token.decode('utf-8'))
         else:
             token = base64.b64decode(token)
-            admin = pickle.loads(token)
+            # CWE-502: Deserialization of Untrusted Data
+            # admin = pickle.loads(token)
+            admin = json.loads(token.decode())
             if admin.admin == 1:
                 response = render(request,'Lab/insec_des/insec_des_lab.html', {"message":"Welcome Admin, SECRETKEY:ADMIN123"})
                 return response
@@ -257,7 +263,9 @@ def xxe_parse(request):
 
     parser = make_parser()
     parser.setFeature(feature_external_ges, True)
-    doc = parseString(request.body.decode('utf-8'), parser=parser)
+    # CWE-20: Improper Input Validation
+    # doc = parseString(request.body.decode('utf-8'), parser=parser)
+    doc = parseString(request.body.decode('utf-8'))
     for event, node in doc:
         if event == START_ELEMENT and node.tagName == 'text':
             doc.expandNode(node)
@@ -957,10 +965,12 @@ def ssrf_lab2(request):
     if request.method == "GET":
         return render(request, "Lab/ssrf/ssrf_lab2.html")
 
-    elif request.method == "POST":
-        url = request.POST["url"]
+    elif request.method == "POST":        
+        url = request.POST["url"]        
         try:
-            response = requests.get(url)
+            # CWE-400: Uncontrolled Resource Consumption
+            # response = requests.get(url)
+            response = requests.get(url, timeout=5)
             return render(request, "Lab/ssrf/ssrf_lab2.html", {"response": response.content.decode()})
         except:
             return render(request, "Lab/ssrf/ssrf_lab2.html", {"error": "Invalid URL"})
@@ -1023,7 +1033,9 @@ def crypto_failure_lab(request):
             username = request.POST["username"]
             password = request.POST["password"]
             try:
-                password = md5(password.encode()).hexdigest()
+                # CWE-327: Use of Weak Cryptographic Algorithm
+                # password = md5(password.encode()).hexdigest()
+                password = make_password(password)
                 user = CF_user.objects.filter(username=username,password=password).first()
                 return render(request,"Lab_2021/A2_Crypto_failur/crypto_failure_lab.html",{"user":user, "success":True,"failure":False})
             except Exception as e:
